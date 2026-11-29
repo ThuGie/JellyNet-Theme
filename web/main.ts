@@ -353,11 +353,19 @@ class Theme {
   private stylePlayer(signal: AbortSignal) {
     document.body.classList.add('jn-player-theme');
     const markBack = () => {
-      for (const header of document.querySelectorAll('.osdHeader')) {
+      const headers = [...document.querySelectorAll('.osdHeader')];
+      const active = headers.find(header => header.querySelector('.videoOsd-appBar')) ?? headers[headers.length - 1];
+      for (const header of headers) {
+        header.classList.toggle('jn-player-header', header === active);
+        if (header !== active) {
+          header.querySelectorAll('.jn-player-back, .jn-player-title').forEach(node => node.classList.remove('jn-player-back', 'jn-player-title'));
+          continue;
+        }
         const icon = header.querySelector('[data-testid="ArrowBackIcon"]');
         const back = icon?.closest('button')
           ?? header.querySelector('button.headerBackButton, button.btnBack, button[data-action="back"]');
         back?.classList.add('jn-player-back');
+        header.querySelector('.videoOsd-appBar > .MuiTypography-root, .pageTitle')?.classList.add('jn-player-title');
       }
     };
     markBack();
@@ -365,7 +373,7 @@ class Theme {
     observer.observe(document.body, { childList: true, subtree: true });
     signal.addEventListener('abort', () => {
       observer.disconnect();
-      document.querySelectorAll('.jn-player-back').forEach(back => back.classList.remove('jn-player-back'));
+      document.querySelectorAll('.jn-player-back, .jn-player-title, .jn-player-header').forEach(node => node.classList.remove('jn-player-back', 'jn-player-title', 'jn-player-header'));
     }, { once: true });
   }
 

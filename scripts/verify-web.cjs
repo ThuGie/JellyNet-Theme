@@ -60,6 +60,30 @@ if (!base || !process.env.JELLYNET_USERNAME || !process.env.JELLYNET_PASSWORD) {
       }
     }
     let checks = 0;
+    if (process.env.JELLYNET_PLAYBACK_ITEM_ID) {
+      await page.goto(base + '/web/#/details?id=' + encodeURIComponent(process.env.JELLYNET_PLAYBACK_ITEM_ID));
+      await page.locator('.mainDetailButtons .btnPlay:visible').first().click();
+      await page.waitForFunction(() => document.querySelector('video')?.currentTime > 1, null, { timeout: 20000 });
+      for (const width of [430, 1440]) {
+        await page.setViewportSize({ width, height: 950 });
+        await page.mouse.move(100, 180);
+        await page.locator('.jn-player-header').evaluate(header => {
+          const button = document.createElement('button');
+          button.className = 'jellynet-test-plugin-button';
+          button.style.visibility = 'visible';
+          header.append(button);
+        });
+        assert.equal(await page.locator('.osdHeader button:visible').count(), 1, 'Only Back may appear in the top overlay');
+        assert.equal(await page.locator('.jn-player-title:visible').count(), 1, 'Playback title must remain visible');
+        assert.equal(await page.locator('.osdHeader:not(.jn-player-header):visible').count(), 0, 'Legacy playback header must stay hidden');
+        assert.equal(await page.locator('.jellynet-test-plugin-button:visible').count(), 0, 'Late plugin buttons must stay hidden');
+        assert.ok(await page.locator('.videoOsdBottom button:visible,.videoOsdBottom-maincontrols button:visible').count() > 0, 'Bottom playback controls must remain available');
+        await page.locator('.jellynet-test-plugin-button').evaluateAll(buttons => buttons.forEach(button => button.remove()));
+      }
+      await page.locator('.jn-player-back:visible').click();
+      await page.locator('.jn-detail-chrome').waitFor();
+      console.log('PASS playback overlay, late plugin injection, bottom controls, and Back');
+    }
     for (const width of [430, 1440]) {
       await page.setViewportSize({ width, height: 950 });
       for (const route of routes) {

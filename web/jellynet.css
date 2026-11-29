@@ -384,16 +384,20 @@ body.jn-native-chrome header.MuiAppBar-root,
 body.jn-native-chrome .skinHeader { display: none; }
 
 body.jn-player-theme .osdHeader {
-  visibility: hidden;
+  visibility: visible;
   pointer-events: none;
-  background: transparent;
+  background: transparent !important;
   box-shadow: none;
   backdrop-filter: none;
 }
-body.jn-player-theme .osdHeader .jn-player-back {
-  visibility: visible;
-  pointer-events: auto;
-}
+body.jn-player-theme .osdHeader:not(.jn-player-header) { display: none !important; }
+body.jn-player-theme .osdHeader * { visibility: hidden !important; pointer-events: none !important; }
+body.jn-player-theme .osdHeader button:not(.jn-player-back) { display: none !important; }
+body.jn-player-theme .osdHeader .jn-player-back,
+body.jn-player-theme .osdHeader .jn-player-back *,
+body.jn-player-theme .osdHeader .jn-player-title { visibility: visible !important; }
+body.jn-player-theme .osdHeader .jn-player-back { pointer-events: auto !important; }
+body.jn-player-theme .osdHeader .jn-player-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 body.jn-requests-page #reactRoot { visibility: hidden; }
 body.jn-requests-page #indexPage .jn-requests-active {

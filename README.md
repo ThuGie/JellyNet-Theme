@@ -23,7 +23,7 @@ To undo a rollout, disable JellyNet and reload Jellyfin Web. Keep File Transform
 
 Open **Customize Home** in the hamburger. Choose Ruby Matinee (red), Midnight Premiere (navy), Carbon Cut (charcoal), Velvet Afterhours (plum), or Forest Encore (green). Selecting a palette previews it immediately. **Save my home** saves the palette with your shelves to your Jellyfin user preferences; it follows you to another compatible client. Leaving without saving discards the preview.
 
-The shared palette applies to signed-in browsing, item pages, account settings, administration, and supported plugin panels. Disabled users and public sign-in pages keep the standard interface. Playback retains Jellyfin's controls with only Back in the top toolbar.
+The shared palette applies to signed-in browsing, item pages, account settings, administration, and supported plugin panels. Disabled users and public sign-in pages keep the standard interface. Playback retains Jellyfin's controls with only Back and the title in the top toolbar.
 
 ## Build and release
 
@@ -46,3 +46,5 @@ Local staging uses Jellyfin 12.4 with File Transformation 3.0.3.0. Browser smoke
 Run `npm run verify:web` with `JELLYNET_URL`, `JELLYNET_USERNAME`, and `JELLYNET_PASSWORD` supplied through your environment. It uses installed Microsoft Edge; set `JELLYNET_BROWSER` to another Chromium executable if needed. Use an enabled test account. The audit discovers accessible library links and administrator routes, checks phone and desktop layouts, and exercises installed Requests, Spotify, and calendar reloads. It does not submit settings or start media playback. Never put credentials in a checked-in file.
 
 Set `JELLYNET_PREVIEW=1` after `npm run build` to preview the local script, stylesheet, and startup guard against an existing JellyNet installation without uploading them. An unset preview flag audits the actual installed assets. Plugin dialogs, playback controls, device-specific input, and preference saves still need their separate functional checks; route-shell checks alone do not prove those interactions work.
+
+Optionally set `JELLYNET_PLAYBACK_ITEM_ID` to a staging video fixture. The audit then starts playback and verifies Back and title, hidden duplicate headers and late plugin buttons, bottom controls, and returning to details at both viewport widths. This opt-in check updates the test account's playback progress.
