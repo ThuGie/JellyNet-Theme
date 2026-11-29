@@ -114,11 +114,10 @@ public sealed class Registration(ILogger<Registration> logger) : Microsoft.Exten
             </style>
             <script>
               try {
-                if (/^#\/home(?:[?]|$)/.test(location.hash)
-                    && new URLSearchParams(location.hash.split('?')[1]).get('jellynet') !== 'stock'
-                    && (sessionStorage.getItem('jellynet-ready') === '1' || localStorage.getItem('jellynet-ready') === '1')) {
+                if (!/^#\/(?:login|selectserver|addserver|wizard|startup|forgotpassword|forgotpasswordpin)(?:[/?]|$)/.test(location.hash)
+                    && new URLSearchParams(location.hash.split('?')[1]).get('jellynet') !== 'stock') {
                   document.documentElement.classList.add('jn-preparing');
-                  setTimeout(function () { document.documentElement.classList.remove('jn-preparing'); }, 2000);
+                  setTimeout(function () { document.documentElement.classList.remove('jn-preparing'); }, 4000);
                 }
               } catch (_) {}
             </script>

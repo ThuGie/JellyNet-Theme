@@ -1,5 +1,6 @@
 import type { Kind, Layout, Library, Shelf } from './api';
 import { button, el } from './main';
+import { themes, type ThemeId } from './themes';
 
 const sources: [Kind, string][] = [
   ['resume', 'Continue Watching'], ['next', 'Next Up'], ['latest', 'Recently Added'],
@@ -33,18 +34,20 @@ function checkbox(value: boolean, change: (value: boolean) => void) {
 }
 
 export function renderEditor(host: HTMLElement, draft: Layout, api: Library, signal: AbortSignal,
-  save: (draft: Layout) => Promise<void>, reset: () => Promise<Layout>) {
-  const general = el('div', 'jn-editor-panel');
-  const list = el('div', 'jn-editor-panel');
-  const editor = el('div', 'jn-editor-panel');
+  save: (draft: Layout) => Promise<void>, reset: () => Promise<Layout>, previewTheme: (theme?: ThemeId) => void) {
+  const appearance = el('section', 'jn-appearance');
+  const general = el('section', 'jn-editor-general');
+  const workspace = el('div', 'jn-editor-workspace');
+  const list = el('section', 'jn-editor-panel jn-editor-shelves');
+  const editor = el('section', 'jn-editor-panel jn-editor-details');
   const status = el('p', 'jn-status');
   status.setAttribute('role', 'status');
-  let selected: Shelf | undefined;
+  let selected: Shelf | undefined = draft.shelves[0];
   let request: AbortController | undefined;
   let resetting = false;
   let saving = false;
 
-  const saveButton = button('Save layout', async () => {
+  const saveButton = button('Save my home', async () => {
     if (saving || resetting) return;
     if (draft.shelves.some(shelf => !shelf.title.trim() || (['genre', 'tag', 'collection'].includes(shelf.kind) && !shelf.value))) {
       status.textContent = 'Give each shelf a name and select a category where required.';
@@ -63,26 +66,60 @@ export function renderEditor(host: HTMLElement, draft: Layout, api: Library, sig
     }
   }, 'jn-button jn-primary');
 
+  const renderAppearance = () => {
+    appearance.replaceChildren(el('h2', '', 'Set the mood'), el('p', 'jn-editor-hint', 'A color palette for your home, browsing, settings, and plugins. Select one for a live preview.'));
+    const choices = el('div', 'jn-theme-choices');
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', 'Color preset');
+    for (const theme of themes) {
+      const choice = button('', () => {
+        draft.theme = theme.id;
+        previewTheme(theme.id);
+        renderAppearance();
+        appearance.querySelector<HTMLButtonElement>(`[data-theme="${theme.id}"]`)?.focus({ preventScroll: true });
+      }, 'jn-theme-choice');
+      choice.dataset.theme = theme.id;
+      choice.setAttribute('aria-pressed', String((draft.theme ?? 'marquee') === theme.id));
+      const swatch = el('span', 'jn-theme-swatch');
+      swatch.setAttribute('aria-hidden', 'true');
+      swatch.style.setProperty('--swatch-bg', theme.colors[0]);
+      swatch.style.setProperty('--swatch-panel', theme.colors[2]);
+      swatch.style.setProperty('--swatch-accent', theme.colors[7]);
+      swatch.append(el('span', 'jn-swatch-screen'), el('span', 'jn-swatch-shelves'));
+      choice.append(swatch, el('strong', '', theme.name), el('span', 'jn-theme-description', theme.description),
+        el('span', 'jn-theme-selected', (draft.theme ?? 'marquee') === theme.id ? 'Selected' : 'Preview palette'));
+      choices.append(choice);
+    }
+    appearance.append(choices);
+  };
+
   const renderGeneral = () => {
     general.replaceChildren(
+      el('h2', '', 'Home essentials'),
       control('Show featured title', checkbox(draft.featured, value => { draft.featured = value; })),
       control('Use standard Jellyfin home', checkbox(draft.standard, value => { draft.standard = value; }))
     );
   };
 
   const renderList = (focus?: string) => {
-    list.replaceChildren(el('h2', '', 'Shelves'));
+    list.replaceChildren(el('h2', '', 'Arrange your shelves'), el('p', 'jn-editor-hint', 'Choose a shelf to edit it. Use the arrows to change its position.'));
     draft.shelves.forEach((shelf, index) => {
       const row = el('div', 'jn-editor-row');
-      const edit = button(shelf.title || 'Untitled shelf', () => { selected = shelf; renderFields(); });
+      row.classList.toggle('is-selected', selected === shelf);
+      const edit = button('', () => { selected = shelf; renderList(); renderFields(); editor.querySelector<HTMLElement>('input,select')?.focus(); }, 'jn-button jn-shelf-select');
+      edit.append(el('strong', '', shelf.title || 'Untitled shelf'), el('span', '',
+        (shelf.hidden ? 'Hidden · ' : '') + (sources.find(([key]) => key === shelf.kind)?.[1] ?? shelf.kind) + (shelf.media ? ' · ' + shelf.media : '')));
+      edit.setAttribute('aria-pressed', String(selected === shelf));
       edit.dataset.editorFocus = shelf.id;
       const move = (direction: number) => {
         const next = index + direction;
         [draft.shelves[index], draft.shelves[next]] = [draft.shelves[next], draft.shelves[index]];
         renderList(shelf.id);
       };
-      const up = button('Move up', () => move(-1));
-      const down = button('Move down', () => move(1));
+      const up = button('↑', () => move(-1));
+      const down = button('↓', () => move(1));
+      up.setAttribute('aria-label', 'Move ' + shelf.title + ' up');
+      down.setAttribute('aria-label', 'Move ' + shelf.title + ' down');
       up.disabled = index === 0;
       down.disabled = index === draft.shelves.length - 1;
       const remove = button('Remove', () => {
@@ -90,6 +127,8 @@ export function renderEditor(host: HTMLElement, draft: Layout, api: Library, sig
         if (selected === shelf) { selected = undefined; renderFields(); }
         renderList(draft.shelves[Math.min(index, draft.shelves.length - 1)]?.id ?? 'add');
       });
+      remove.classList.add('jn-shelf-remove');
+      remove.setAttribute('aria-label', 'Remove ' + shelf.title);
       edit.setAttribute('aria-label', 'Edit ' + shelf.title);
       row.append(edit, up, down, remove);
       list.append(row);
@@ -194,7 +233,10 @@ export function renderEditor(host: HTMLElement, draft: Layout, api: Library, sig
     resetButton.disabled = true;
     try {
       Object.assign(draft, await reset());
+      draft.theme = 'marquee';
+      previewTheme(draft.theme);
       selected = undefined;
+      renderAppearance();
       renderGeneral();
       renderList();
       renderFields();
@@ -206,7 +248,9 @@ export function renderEditor(host: HTMLElement, draft: Layout, api: Library, sig
   });
   const actions = el('div', 'jn-actions jn-editor-actions');
   actions.append(saveButton, resetButton, status);
-  host.append(general, list, editor, actions);
+  workspace.append(list, editor);
+  host.append(appearance, general, workspace, actions);
+  renderAppearance();
   renderGeneral();
   renderList();
   renderFields();

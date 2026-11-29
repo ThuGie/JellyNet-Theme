@@ -60,17 +60,17 @@
     #jellyNetSettings .inputContainer label { display: block; margin-bottom: .35rem; }
     #jellyNetSettings textarea, #jellyNetSettings select {
       box-sizing: border-box;
-      background: #21191c;
-      color: #fff5e6;
-      border: 1px solid #83606a;
+      background: var(--jn-color-panel, #21191c);
+      color: var(--jn-color-copy, #fff5e6);
+      border: 1px solid var(--jn-color-edge, #83606a);
       border-radius: .35rem;
     }
     #jellyNetSettings textarea { display: block; width: 100%; padding: .55rem .65rem; font: inherit; resize: vertical; }
-    #jellyNetSettings input[type=checkbox] { accent-color: #ffbd69; }
-    #jellyNetSettings :focus-visible { outline: 2px solid #ffbd69; outline-offset: 3px; }
-    #jellyNetSettings .jn-settings-actions [type=submit] { color: #21160e; background: #ffbd69; }
+    #jellyNetSettings input[type=checkbox] { accent-color: var(--jn-color-accent, #ffbd69); }
+    #jellyNetSettings :focus-visible { outline: 2px solid var(--jn-color-accent, #ffbd69); outline-offset: 3px; }
+    #jellyNetSettings .jn-settings-actions [type=submit] { color: var(--jn-color-ink, #21160e); background: var(--jn-color-accent, #ffbd69); }
     #jellyNetSettings .jn-settings-actions [type=submit]:disabled { opacity: .65; }
-    #jellyNetSettings fieldset { min-width: 0; margin: 1.5rem 0; padding: 1rem; border: 1px solid currentColor; border-color: rgba(127, 127, 127, .55); border-radius: .5rem; }
+    #jellyNetSettings fieldset { min-width: 0; margin: 1.5rem 0; padding: 1rem; border: 1px solid currentColor; border-color: var(--jn-color-edge, rgba(127, 127, 127, .55)); border-radius: .5rem; }
     #jellyNetSettings legend { padding: 0 .4rem; font-weight: 650; }
     #jellyNetSettings .jn-settings-select { display: block; margin: .7rem 0 .35rem; }
     #jellyNetSettings select { min-height: 2.75rem; max-width: 100%; padding: .4rem .6rem; font: inherit; color-scheme: dark; }

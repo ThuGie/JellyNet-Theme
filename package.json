@@ -2,10 +2,12 @@
   "name": "jellynet-theme",
   "private": true,
   "scripts": {
-    "build": "tsc && esbuild web/main.ts --bundle --target=chrome79,safari13 --minify --outfile=dist/jellynet.js"
+    "build": "tsc && esbuild web/main.ts --bundle --target=chrome79,safari13 --minify --outfile=dist/jellynet.js",
+    "verify:web": "node scripts/verify-web.cjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
+    "playwright-core": "1.65.1",
     "typescript": "5.9.3"
   }
 }

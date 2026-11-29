@@ -37,8 +37,9 @@ declare global {
     ApiClient?: Client;
     JellyTube?: { open(): Promise<void> | void };
     JellyManga?: { open(): Promise<void> | void };
-    jellySpotPlugin?: { openUserUi(tab: string): void };
+    jellySpotPlugin?: { openUserUi(tab: string): void; ensureNativeTabs(): Promise<void>; showPluginTab(tab: string): void; hidePluginPanels(): void };
     __jellySeerrRequestsEnsureMounted?: () => void;
+    jellySeerrCalendar?: { ensureMounted(): void };
     jellySeerrPlugin?: { selectjellySeerrTab(id: string): unknown };
     jellySeerrModal?: { open(id: number, type: string): unknown };
   }
@@ -65,6 +66,7 @@ export interface Layout {
   version: 1;
   standard: boolean;
   featured: boolean;
+  theme?: import('./themes').ThemeId;
   shelves: Shelf[];
 }
 

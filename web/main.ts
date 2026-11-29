@@ -1,4 +1,5 @@
 import { details, HttpError, Library, play, session, type Item, type Kind, type Layout, type Settings, type Shelf } from './api';
+import { applyTheme, clearTheme } from './themes';
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) {
   const node = document.createElement(tag);
@@ -55,8 +56,9 @@ function initial(): Layout {
 
 const kinds = new Set<Kind>(['resume', 'next', 'latest', 'favorites', 'releases', 'genre', 'tag', 'collection', 'recommend', 'catalog']);
 const trustedHash = /^#\/[\w/-]+(?:\?[^\s]*)?$/;
-const nativeBrowse = /^#\/(?:details|library|list|search|favorites|playlists?|user\/settings)(?:[/?]|$)/;
-const userRoute = /^#\/(?!login|selectserver|addserver|wizard|startup)[\w/-]+(?:[?]|$)/;
+const publicRoute = /^#\/(?:login|selectserver|addserver|wizard|startup|forgotpassword|forgotpasswordpin)(?:[/?]|$)/;
+const userRoute = /^#\/[\w/.-]+(?:[?]|$)/;
+const playbackRoute = /^#\/(?:video|audio)(?:[/?]|$)/;
 
 function safeLink(value: string) {
   if (trustedHash.test(value)) return value;
@@ -155,10 +157,16 @@ class Theme {
   sync() {
     if (!this.settings || this.lifetime.signal.aborted) return;
     const next = location.hash;
-    const isPlayer = /^#\/video(?:[/?]|$)/.test(next);
+    const isPlayer = playbackRoute.test(next);
     if (this.player && !isPlayer) this.api.invalidateProgress();
     this.player = isPlayer;
+    const enabled = !this.layout.standard && !publicRoute.test(next);
+    document.body.classList.toggle('jn-enabled', enabled);
+    document.documentElement.classList.toggle('jn-enabled', enabled);
+    document.body.classList.toggle('jn-embedded-youtube', enabled && /^#\/configurationpage\?/.test(next)
+      && new URLSearchParams(next.split('?')[1]).get('name')?.toLowerCase() === 'jellytube');
     if (next === this.hash) return;
+    if (enabled) applyTheme(this.layout.theme); else clearTheme();
     if (this.root.isConnected) {
       const focus = (document.activeElement as HTMLElement | null)?.dataset.focus;
       this.positions.set(this.hash, { top: this.content.scrollTop, focus });
@@ -180,6 +188,10 @@ class Theme {
     this.restoreStock();
     this.api.clear();
     clearBoot(false);
+    document.body.classList.remove('jn-enabled');
+    document.body.classList.remove('jn-embedded-youtube');
+    document.documentElement.classList.remove('jn-enabled');
+    clearTheme();
   }
 
   private restoreStock() {
@@ -229,25 +241,41 @@ class Theme {
     this.restoreStock();
     const [path, query] = this.hash.split('?');
     if (path !== '#/home') {
-      if (!this.layout.standard && userRoute.test(path)) {
+      if (!this.layout.standard && userRoute.test(path) && !publicRoute.test(path)) {
         document.body.classList.add('jn-native-palette');
-        if (nativeBrowse.test(path)) {
+        if (!playbackRoute.test(path)) {
           document.body.classList.add('jn-native-details');
           this.mountNativeChrome();
         }
         if (path === '#/details') this.styleDetail(new URLSearchParams(query));
-        if (path === '#/video') this.stylePlayer(this.controller.signal);
+        if (playbackRoute.test(path)) this.stylePlayer(this.controller.signal);
       }
       releaseBoot();
       return;
     }
     const params = new URLSearchParams(query);
     const view = params.get('jellynet') || '';
-    if (view === 'requests' || (view === 'stock' && params.get('jellynetPlugin') === 'requests')) {
-      this.mountRequests(this.controller.signal);
+    if (params.get('jellySeerrTab') === 'calendar' && ['requests', 'calendar', 'stock', ''].includes(view)) {
+      this.mountPluginPage('calendar', this.controller.signal);
       return;
     }
-    if (view && !['browse', 'categories', 'search', 'customize', 'stock', 'movies', 'series'].includes(view)) return;
+    if (view === 'requests' || (view === 'stock' && params.get('jellynetPlugin') === 'requests')) {
+      this.mountPluginPage('requests', this.controller.signal);
+      return;
+    }
+    if (view === 'spotify' || (view === 'stock' && params.get('tab') === 'browse')) {
+      this.mountPluginPage('spotify', this.controller.signal);
+      return;
+    }
+    if (view === 'calendar') {
+      this.mountPluginPage('calendar', this.controller.signal);
+      return;
+    }
+    if ((!view && params.has('tab')) || (view && !['browse', 'categories', 'search', 'customize', 'stock', 'movies', 'series'].includes(view))) {
+      this.mountNativeChrome();
+      clearBoot(true);
+      return;
+    }
 
     const signal = this.controller.signal;
     if (view === 'stock' || (this.layout.standard && !view)) {
@@ -366,8 +394,21 @@ class Theme {
       link('Categories', route('categories')), link('Search', route('search')));
     const plugins = grouping('Plugins');
     const settings = grouping('Settings');
-    settings.append(link('Customize Home', route('customize')), link('Open standard Jellyfin home', route('stock')), link('Jellyfin settings', '#/user/settings'));
-    if (this.settings?.IsAdmin) settings.append(link('Dashboard', '#/dashboard'));
+    settings.append(link('Customize Home', route('customize')), link('Open standard Jellyfin home', route('stock')), link('Jellyfin settings', '#/mypreferencesmenu'));
+    const account = grouping('Account');
+    const userId = encodeURIComponent(this.api.account.user);
+    account.append(link('Profile', '#/userprofile?userId=' + userId), link('Quick Connect', '#/quickconnect?userId=' + userId));
+    const logout = document.querySelector<HTMLElement>('.btnLogout');
+    if (logout) account.append(button('Sign out', () => {
+      dialog.close();
+      logout.click();
+    }));
+    if (this.settings?.IsAdmin) {
+      const administration = grouping('Administration');
+      administration.append(link('Dashboard', '#/dashboard'), link('General settings', '#/dashboard/settings'),
+        link('Users', '#/dashboard/users'), link('Libraries', '#/dashboard/libraries'),
+        link('Plugins', '#/dashboard/plugins'), link('JellyNet settings', '#/configurationpage?name=JellyNet'));
+    }
     const addPlugin = (name: string, open: () => unknown) => plugins.append(button(name, () => {
       dialog.close();
       trigger.focus();
@@ -383,7 +424,7 @@ class Theme {
     if (vote) addPlugin('JellyVote', () => vote.click());
     if (window.JellyTube) addPlugin('YouTube', () => window.JellyTube?.open());
     if (window.jellySpotPlugin) addPlugin('Spotify', () => {
-      location.hash = route('stock', { tab: 'browse' });
+      location.hash = route('spotify', { tab: 'browse' });
     });
     if (window.JellyManga) addPlugin('JellyTome (Manga)', () => window.JellyManga?.open());
     const seen = new Set<string>();
@@ -421,35 +462,64 @@ class Theme {
     location.hash = route('requests');
   }
 
-  private mountRequests(signal: AbortSignal) {
+  private mountPluginPage(kind: 'requests' | 'spotify' | 'calendar', signal: AbortSignal) {
     document.body.classList.add('jn-native-palette', 'jn-requests-page');
     this.mountNativeChrome();
     clearBoot(!this.layout.standard);
 
     const status = el('section', 'jn-requests-status');
-    status.append(el('h1', '', 'Requests'), el('p', '', 'Loading request history...'));
+    const title = kind === 'spotify' ? 'Spotify' : kind === 'calendar' ? 'Release calendar' : 'Requests';
+    status.append(el('h1', '', title), el('p', '', 'Loading ' + title.toLowerCase() + '...'));
     status.setAttribute('aria-live', 'polite');
     this.root.append(status);
 
     const select = async () => {
-      for (let attempt = 0; attempt < 28 && !signal.aborted; attempt++) {
-        const tab = document.querySelector('[data-jellyseerr-modern-tab="requests"], button[data-jellyseerr-tab="requests"]');
+      let active: Element | null = null;
+      if (kind !== 'spotify') {
+        // JellySpot remembers its last tab and can otherwise override Seerr during startup.
+        try { sessionStorage.removeItem('jellyspotOpenTab'); } catch { /* Storage may be unavailable. */ }
+      }
+      for (let attempt = 0; attempt < 60 && !signal.aborted; attempt++) {
         const seerr = window.jellySeerrPlugin;
-        if (seerr?.selectjellySeerrTab && tab) {
-          await seerr.selectjellySeerrTab('requests');
-          window.__jellySeerrRequestsEnsureMounted?.();
-          for (let check = 0; check < 24 && !signal.aborted; check++) {
-            const panel = document.querySelector<HTMLElement>('.jellySeerr-requests-sections');
-            const tabContent = panel?.closest('.tabContent');
-            if (panel?.children.length && tabContent?.getClientRects().length) {
-              tabContent.classList.add('jn-requests-active');
-              signal.addEventListener('abort', () => tabContent.classList.remove('jn-requests-active'), { once: true });
-              status.remove();
-              return;
+        const spot = window.jellySpotPlugin;
+        if (kind === 'spotify' ? spot?.ensureNativeTabs : seerr?.selectjellySeerrTab) {
+          if (attempt % 6 === 0) {
+            if (kind === 'spotify' && spot) {
+              await spot.ensureNativeTabs();
+              if (signal.aborted) return;
+              spot.showPluginTab('browse');
+            } else {
+              spot?.hidePluginPanels();
+              await seerr?.selectjellySeerrTab(kind);
+              if (signal.aborted) return;
             }
-            await new Promise(resolve => setTimeout(resolve, 150));
           }
-          break;
+          const panel = document.querySelector<HTMLElement>(kind === 'spotify'
+            ? '.jellyspot-browse-sections'
+            : kind === 'calendar' ? '.jellySeerr-calendar-sections' : '.jellySeerr-requests-sections');
+          const tabContent = panel?.closest('.tabContent');
+          if (panel && tabContent) {
+            tabContent.classList.add('jn-requests-active');
+            if (active !== tabContent) {
+              active = tabContent;
+              const wasActive = tabContent.classList.contains('is-active');
+              const wasHidden = tabContent.classList.contains('hide');
+              signal.addEventListener('abort', () => {
+                tabContent.classList.remove('jn-requests-active');
+                tabContent.classList.toggle('is-active', wasActive);
+                tabContent.classList.toggle('hide', wasHidden);
+              }, { once: true });
+            }
+            tabContent.classList.add('is-active');
+            tabContent.classList.remove('hide');
+            if (kind === 'spotify') spot?.showPluginTab('browse');
+            if (kind === 'requests') window.__jellySeerrRequestsEnsureMounted?.();
+            if (kind === 'calendar') window.jellySeerrCalendar?.ensureMounted();
+          }
+          if (panel?.children.length && tabContent?.getClientRects().length) {
+            status.remove();
+            return;
+          }
         }
         await new Promise(resolve => setTimeout(resolve, 150));
       }
@@ -458,7 +528,7 @@ class Theme {
 
     void select().catch(() => {
       if (signal.aborted) return;
-      status.replaceChildren(el('h1', '', 'Requests'), el('p', '', 'JellySeerr request history could not be opened.'),
+      status.replaceChildren(el('h1', '', title), el('p', '', title + ' could not be opened.'),
         button('Retry', () => this.render()));
     });
   }
@@ -908,6 +978,7 @@ class Theme {
 
   private async customize(signal: AbortSignal) {
     this.content.append(el('h1', '', 'Customize Home'));
+    this.content.append(el('p', 'jn-editor-intro', 'Your cinema, your way. Choose a mood, then put your favorite shelves in order.'));
     if (!this.layoutReadable) {
       const layout = await this.api.loadLayout(signal);
       this.layoutReadable = true;
@@ -929,7 +1000,11 @@ class Theme {
       const layout = initial();
       layout.shelves.push(...await this.defaultShelves(signal).catch(() => []));
       return layout;
-    });
+    }, theme => applyTheme(theme));
+    signal.addEventListener('abort', () => {
+      if (document.body.classList.contains('jn-enabled')) applyTheme(this.layout.theme);
+      else clearTheme();
+    }, { once: true });
   }
 }
 
@@ -951,13 +1026,14 @@ function clearBoot(remember: boolean) {
 }
 
 function reconcile() {
+  if (publicRoute.test(location.hash)) releaseBoot();
   const account = session();
   if (app && app.account.key !== account?.key) {
     app.destroy();
     app = undefined;
   }
   if (account?.key !== blocked) blocked = undefined;
-  if (!account || blocked || (!app && !userRoute.test(location.hash))) return;
+  if (!account || blocked || (!app && (!userRoute.test(location.hash) || publicRoute.test(location.hash)))) return;
   if (app) {
     app.sync();
     return;
@@ -974,7 +1050,8 @@ function reconcile() {
 
 function remote(event: KeyboardEvent) {
   const root = document.querySelector('.jn-root');
-  if (!root || root.classList.contains('jn-standard') || document.body.classList.contains('jt-open') || document.getElementById('jm-app') || document.querySelector('.jv-modal-backdrop')) return;
+  if (!root || root.classList.contains('jn-standard') || getComputedStyle(root).visibility === 'hidden'
+      || document.getElementById('jm-app') || document.querySelector('.jv-modal-backdrop')) return;
   const dialog = root.querySelector<HTMLDialogElement>('dialog[open]');
   if (root.classList.contains('jn-detail-chrome') && !dialog && !(event.target instanceof Element && root.contains(event.target))) return;
   if (dialog && ['Escape', 'GoBack', 'BrowserBack', 'Backspace'].includes(event.key)
