@@ -608,3 +608,9 @@ body.jn-enabled .jellySeerr-calendar-day.is-adjacent { background: var(--jn-colo
 @media (min-width: 1600px) { .jn-appearance, .jn-editor-general, .jn-editor-workspace, .jn-editor-actions { max-width: 90rem; } }
 @media (max-width: 1000px) { .jn-theme-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); } .jn-editor-workspace { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .jn-theme-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jn-theme-swatch { height: 5.5rem; } .jn-editor-row { grid-template-columns: minmax(0, 1fr) auto auto; } .jn-editor-row .jn-shelf-remove { grid-column: 1 / -1; justify-self: end; min-height: 2.2rem; } .jn-editor-actions { bottom: -3rem; } }
+
+/* Keep the native video surface above the React page shell during playback. */
+body.jn-player-theme .videoPlayerContainer { position: fixed !important; inset: 0 !important; z-index: 1000 !important; }
+body.jn-player-theme .videoOsdPage { z-index: 1001 !important; }
+body.jn-player-theme #reactRoot { background: transparent !important; }
+body.jn-player-theme .mainAnimatedPage:not(.videoOsdPage) { background: transparent !important; }
