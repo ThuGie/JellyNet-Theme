@@ -30,6 +30,20 @@ if (!base || !process.env.JELLYNET_USERNAME || !process.env.JELLYNET_PASSWORD) {
     await page.locator('input[type=password]').fill(process.env.JELLYNET_PASSWORD);
     await page.locator('input[type=password]').press('Enter');
     await page.locator('.jn-hamburger').waitFor();
+    const startupBackground = await page.evaluate(() => localStorage.getItem('jellynet-startup-bg:' + location.pathname.replace(/\/web(?:\/.*)?$/, '')));
+    assert.match(startupBackground || '', /^#[0-9a-f]{6}$/i, 'Saved startup palette must be cached');
+    await page.addInitScript(() => {
+      window.jellynetStartupFrames = [];
+      new MutationObserver(() => {
+        if (document.documentElement?.classList.contains('jn-preparing')) window.jellynetStartupFrames.push(getComputedStyle(document.documentElement).backgroundColor);
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    });
+    await page.reload();
+    await page.locator('.jn-hamburger').waitFor();
+    const expectedStartup = 'rgb(' + startupBackground.slice(1).match(/../g).map(value => parseInt(value, 16)).join(', ') + ')';
+    const startupFrames = await page.evaluate(() => window.jellynetStartupFrames);
+    assert.ok(startupFrames.length > 0 && startupFrames.every(color => color === expectedStartup), 'Refresh must retain the saved palette before the homepage mounts');
+    console.log('PASS saved startup palette on refresh');
     await page.waitForTimeout(1200);
     const inventory = await page.evaluate(async () => {
       const headers = {}; ApiClient.setRequestHeaders(headers);

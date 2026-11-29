@@ -8,6 +8,12 @@ export const themes = [
 
 export type ThemeId = typeof themes[number]['id'];
 const tokens = ['bg', 'header', 'panel', 'raised', 'edge', 'copy', 'muted', 'accent', 'ink'];
+const startupKey = () => 'jellynet-startup-bg:' + location.pathname.replace(/\/web(?:\/.*)?$/, '');
+export function rememberTheme(id?: string) {
+  const theme = themes.find(theme => theme.id === id) ?? themes[0];
+  try { localStorage.setItem(startupKey(), theme.colors[0]); } catch { /* Storage is optional. */ }
+  document.documentElement.style.setProperty('--jn-startup-background', theme.colors[0]);
+}
 export function applyTheme(id?: string) {
   const theme = themes.find(theme => theme.id === id) ?? themes[0];
   document.documentElement.dataset.jellynetTheme = theme.id;
@@ -15,6 +21,8 @@ export function applyTheme(id?: string) {
   document.documentElement.style.setProperty('--jn-color-scrim', theme.scrim);
 }
 export function clearTheme() {
+  try { localStorage.removeItem(startupKey()); } catch { /* Storage is optional. */ }
+  document.documentElement.style.removeProperty('--jn-startup-background');
   delete document.documentElement.dataset.jellynetTheme;
   [...tokens, 'scrim'].forEach(token => document.documentElement.style.removeProperty('--jn-color-' + token));
 }

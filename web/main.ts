@@ -1,5 +1,5 @@
 import { details, HttpError, Library, play, session, type Item, type Kind, type Layout, type Settings, type Shelf } from './api';
-import { applyTheme, clearTheme } from './themes';
+import { applyTheme, clearTheme, rememberTheme } from './themes';
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) {
   const node = document.createElement(tag);
@@ -166,7 +166,7 @@ class Theme {
     document.body.classList.toggle('jn-embedded-youtube', enabled && /^#\/configurationpage\?/.test(next)
       && new URLSearchParams(next.split('?')[1]).get('name')?.toLowerCase() === 'jellytube');
     if (next === this.hash) return;
-    if (enabled) applyTheme(this.layout.theme); else clearTheme();
+    if (enabled) { applyTheme(this.layout.theme); rememberTheme(this.layout.theme); } else clearTheme();
     if (this.root.isConnected) {
       const focus = (document.activeElement as HTMLElement | null)?.dataset.focus;
       this.positions.set(this.hash, { top: this.content.scrollTop, focus });

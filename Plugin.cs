@@ -109,11 +109,14 @@ public sealed class Registration(ILogger<Registration> logger) : Microsoft.Exten
 
         const string boot = """
             <style>
-              html.jn-preparing, html.jn-preparing body { background: #260d15 !important; }
+              html.jn-preparing, html.jn-preparing body { background: var(--jn-startup-background, #121416) !important; }
               html.jn-preparing body > :not(.jn-root) { visibility: hidden !important; }
             </style>
             <script>
               try {
+                var startup = null;
+                try { startup = localStorage.getItem('jellynet-startup-bg:' + location.pathname.replace(/\/web(?:\/.*)?$/, '')); } catch (_) {}
+                if (/^#[0-9a-f]{6}$/i.test(startup || '')) document.documentElement.style.setProperty('--jn-startup-background', startup);
                 if (!/^#\/(?:login|selectserver|addserver|wizard|startup|forgotpassword|forgotpasswordpin)(?:[/?]|$)/.test(location.hash)
                     && new URLSearchParams(location.hash.split('?')[1]).get('jellynet') !== 'stock') {
                   document.documentElement.classList.add('jn-preparing');
