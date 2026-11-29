@@ -38,6 +38,7 @@ declare global {
     JellyTube?: { open(): Promise<void> | void };
     JellyManga?: { open(): Promise<void> | void };
     jellySpotPlugin?: { openUserUi(tab: string): void };
+    __jellySeerrRequestsEnsureMounted?: () => void;
     jellySeerrPlugin?: { selectjellySeerrTab(id: string): unknown };
     jellySeerrModal?: { open(id: number, type: string): unknown };
   }

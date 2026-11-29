@@ -115,8 +115,8 @@ public sealed class Registration(ILogger<Registration> logger) : Microsoft.Exten
             <script>
               try {
                 if (/^#\/home(?:[?]|$)/.test(location.hash)
-                    && !new URLSearchParams(location.hash.split('?')[1]).has('tab')
-                    && sessionStorage.getItem('jellynet-ready') === '1') {
+                    && new URLSearchParams(location.hash.split('?')[1]).get('jellynet') !== 'stock'
+                    && (sessionStorage.getItem('jellynet-ready') === '1' || localStorage.getItem('jellynet-ready') === '1')) {
                   document.documentElement.classList.add('jn-preparing');
                   setTimeout(function () { document.documentElement.classList.remove('jn-preparing'); }, 2000);
                 }

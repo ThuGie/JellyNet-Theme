@@ -183,7 +183,7 @@ class Theme {
   }
 
   private restoreStock() {
-    document.body.classList.remove('jn-enhanced', 'jn-native-details', 'jn-native-palette', 'jn-native-chrome', 'jn-match-details', 'jn-player-theme');
+    document.body.classList.remove('jn-enhanced', 'jn-native-details', 'jn-native-palette', 'jn-native-chrome', 'jn-requests-page', 'jn-match-details', 'jn-player-theme');
     document.body.style.removeProperty('--jn-detail-art');
     if (!this.nativeMain || !this.nativeState) return;
     this.nativeMain.inert = this.nativeState.inert;
@@ -236,13 +236,17 @@ class Theme {
           this.mountNativeChrome();
         }
         if (path === '#/details') this.styleDetail(new URLSearchParams(query));
-        if (path === '#/video') document.body.classList.add('jn-player-theme');
+        if (path === '#/video') this.stylePlayer(this.controller.signal);
       }
       releaseBoot();
       return;
     }
     const params = new URLSearchParams(query);
     const view = params.get('jellynet') || '';
+    if (view === 'requests' || (view === 'stock' && params.get('jellynetPlugin') === 'requests')) {
+      this.mountRequests(this.controller.signal);
+      return;
+    }
     if (view && !['browse', 'categories', 'search', 'customize', 'stock', 'movies', 'series'].includes(view)) return;
 
     const signal = this.controller.signal;
@@ -316,6 +320,25 @@ class Theme {
       const artwork = this.api.image(item, true, 1280) || this.api.image(item, false, 640);
       if (artwork) document.body.style.setProperty('--jn-detail-art', `url("${artwork}")`);
     }).catch(() => {});
+  }
+
+  private stylePlayer(signal: AbortSignal) {
+    document.body.classList.add('jn-player-theme');
+    const markBack = () => {
+      for (const header of document.querySelectorAll('.osdHeader')) {
+        const icon = header.querySelector('[data-testid="ArrowBackIcon"]');
+        const back = icon?.closest('button')
+          ?? header.querySelector('button.headerBackButton, button.btnBack, button[data-action="back"]');
+        back?.classList.add('jn-player-back');
+      }
+    };
+    markBack();
+    const observer = new MutationObserver(markBack);
+    observer.observe(document.body, { childList: true, subtree: true });
+    signal.addEventListener('abort', () => {
+      observer.disconnect();
+      document.querySelectorAll('.jn-player-back').forEach(back => back.classList.remove('jn-player-back'));
+    }, { once: true });
   }
 
   private error(host: HTMLElement, signal: AbortSignal, retry = () => this.render()) {
@@ -394,20 +417,50 @@ class Theme {
 
   }
 
-  private async openRequests() {
-    location.hash = route('stock', { jellynetPlugin: 'requests' });
-    for (let attempt = 0; attempt < 20; attempt++) {
-      if (!location.hash.includes('jellynetPlugin=requests')) return;
-      const tab = document.querySelector<HTMLElement>(
-        '[data-jellyseerr-modern-tab="requests"], button[data-jellyseerr-tab="requests"]'
-      );
-      const seerr = window.jellySeerrPlugin;
-      if (seerr?.selectjellySeerrTab && tab) {
-        await seerr.selectjellySeerrTab('requests');
-        return;
+  private openRequests() {
+    location.hash = route('requests');
+  }
+
+  private mountRequests(signal: AbortSignal) {
+    document.body.classList.add('jn-native-palette', 'jn-requests-page');
+    this.mountNativeChrome();
+    clearBoot(!this.layout.standard);
+
+    const status = el('section', 'jn-requests-status');
+    status.append(el('h1', '', 'Requests'), el('p', '', 'Loading request history...'));
+    status.setAttribute('aria-live', 'polite');
+    this.root.append(status);
+
+    const select = async () => {
+      for (let attempt = 0; attempt < 28 && !signal.aborted; attempt++) {
+        const tab = document.querySelector('[data-jellyseerr-modern-tab="requests"], button[data-jellyseerr-tab="requests"]');
+        const seerr = window.jellySeerrPlugin;
+        if (seerr?.selectjellySeerrTab && tab) {
+          await seerr.selectjellySeerrTab('requests');
+          window.__jellySeerrRequestsEnsureMounted?.();
+          for (let check = 0; check < 24 && !signal.aborted; check++) {
+            const panel = document.querySelector<HTMLElement>('.jellySeerr-requests-sections');
+            const tabContent = panel?.closest('.tabContent');
+            if (panel?.children.length && tabContent?.getClientRects().length) {
+              tabContent.classList.add('jn-requests-active');
+              signal.addEventListener('abort', () => tabContent.classList.remove('jn-requests-active'), { once: true });
+              status.remove();
+              return;
+            }
+            await new Promise(resolve => setTimeout(resolve, 150));
+          }
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 150));
       }
-      await new Promise(resolve => setTimeout(resolve, 150));
-    }
+      throw new Error('Requests panel unavailable');
+    };
+
+    void select().catch(() => {
+      if (signal.aborted) return;
+      status.replaceChildren(el('h1', '', 'Requests'), el('p', '', 'JellySeerr request history could not be opened.'),
+        button('Retry', () => this.render()));
+    });
   }
 
   private deferredArtwork(makeUrl: (width: number) => string) {
@@ -887,8 +940,13 @@ function releaseBoot() {
 function clearBoot(remember: boolean) {
   releaseBoot();
   try {
-    if (remember) sessionStorage.setItem('jellynet-ready', '1');
-    else sessionStorage.removeItem('jellynet-ready');
+    if (remember) {
+      sessionStorage.setItem('jellynet-ready', '1');
+      localStorage.setItem('jellynet-ready', '1');
+    } else {
+      sessionStorage.removeItem('jellynet-ready');
+      localStorage.removeItem('jellynet-ready');
+    }
   } catch { /* Storage is optional. */ }
 }
 

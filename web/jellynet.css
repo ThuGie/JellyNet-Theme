@@ -381,3 +381,45 @@ body.jn-native-palette .mainDrawer { background-color: #38101c; }
 body.jn-native-palette :focus-visible { outline-color: var(--jn-native-accent); }
 body.jn-native-chrome header.MuiAppBar-root,
 body.jn-native-chrome .skinHeader { display: none; }
+
+body.jn-player-theme .osdHeader {
+  visibility: hidden;
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+body.jn-player-theme .osdHeader .jn-player-back {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+body.jn-requests-page #reactRoot { visibility: hidden; }
+body.jn-requests-page .jn-requests-active {
+  visibility: visible;
+  position: fixed;
+  inset: 3.75rem 0 0;
+  z-index: 10;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #260d15;
+  color: #fff5e6;
+}
+body.jn-requests-page .jn-requests-active .cardBox,
+body.jn-requests-page .jn-requests-active select,
+body.jn-requests-page .jn-requests-active input { background-color: #501827; color: #fff5e6; }
+.jn-requests-status {
+  min-height: calc(100vh - 3.75rem);
+  padding: clamp(1rem, 5vw, 4rem);
+  background: var(--jn-bg);
+}
+.jn-root .jn-requests-status p { color: var(--jn-muted); margin-bottom: 1rem; }
+
+body.jn-requests-page .jellySeerr-requests-filter.is-active {
+  color: #ffbd69;
+  border-color: #ffbd69;
+}
+body.jn-requests-page .jellySeerr-requests-panel :focus-visible {
+  outline: 2px solid #ffbd69;
+  outline-offset: 3px;
+}
