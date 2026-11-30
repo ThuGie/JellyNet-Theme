@@ -242,6 +242,12 @@ class Theme {
     this.root.classList.remove('jn-detail-chrome');
     this.restoreStock();
     const [path, query] = this.hash.split('?');
+    if(path==='#/list' || path==='#/details') {
+      const context=new URLSearchParams(query);
+      if(!context.get('serverId') && this.account.client.serverId()) {
+        context.set('serverId',this.account.client.serverId());location.replace(path+'?'+context.toString());return;
+      }
+    }
     if (path !== '#/home') {
       if (!this.layout.standard && userRoute.test(path) && !publicRoute.test(path)) {
         document.body.classList.add('jn-native-palette');
@@ -1035,7 +1041,7 @@ class Theme {
         try {
           const item=await this.api.request<{id:string;isFolder:boolean}>('JellyCloud/CatalogIndex/Open/'+source.id,{},signal,0,{});
           if(signal.aborted)return;
-          location.hash=(item.isFolder?'#/list?parentId=':'#/details?id=')+item.id;
+          location.hash=(item.isFolder?'#/list?parentId=':'#/details?id=')+item.id+'&serverId='+encodeURIComponent(this.account.client.serverId());
         }catch(error){sources.hidden=false;if(!signal.aborted)status.textContent=error instanceof Error?error.message:'Source unavailable. Try another source.'}
         finally{buttons.forEach(item=>item.disabled=false)}
       }));
