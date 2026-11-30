@@ -1025,16 +1025,17 @@ class Theme {
       if(signal.aborted)return;
       this.content.prepend(el('h1','',title.name));
       status.textContent=[title.type,title.year,'Choose a source to browse episodes or open the movie.'].filter(Boolean).join(' · ');
-      const sources=el('div','jn-actions');this.content.append(sources);
+      const sources=el('div','jn-actions');sources.hidden=title.sources.length===1;this.content.append(sources);
       for(const source of title.sources) sources.append(button(source.provider===source.package ? source.provider : source.provider+' · '+source.package,async()=>{
         const buttons=[...sources.querySelectorAll('button')];buttons.forEach(item=>item.disabled=true);
         status.textContent='Opening '+source.provider+'…';
         try {
           const item=await this.api.request<{id:string;isFolder:boolean}>('JellyCloud/CatalogIndex/Open/'+source.id,{},signal,0,{});
           location.hash=(item.isFolder?'#/list?parentId=':'#/details?id=')+item.id;
-        }catch(error){if(!signal.aborted)status.textContent=error instanceof Error?error.message:'Source unavailable. Try another source.'}
+        }catch(error){sources.hidden=false;if(!signal.aborted)status.textContent=error instanceof Error?error.message:'Source unavailable. Try another source.'}
         finally{buttons.forEach(item=>item.disabled=false)}
       }));
+      if(title.sources.length===1) sources.querySelector('button')?.click();
     }catch{if(!signal.aborted)status.textContent='This title is unavailable or its providers were disabled. Return to the catalog to search again.'}
   }
 
