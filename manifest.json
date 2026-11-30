@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.18.0",
+        "changelog": "**Full Changelog**: https://github.com/ThuGie/JellyNet-Theme/compare/v1.0.17.0...v1.0.18.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/ThuGie/JellyNet-Theme/releases/download/v1.0.18.0/JellyNet-1.0.18.0.zip",
+        "checksum": "e58cd7673dcc68203e4857d4ddb1592c",
+        "timestamp": "2026-11-30T01:39:56Z"
+      },
+      {
         "version": "1.0.17.0",
         "changelog": "**Full Changelog**: https://github.com/ThuGie/JellyNet-Theme/compare/v1.0.16.0...v1.0.17.0",
         "targetAbi": "12.4.0.0",
