@@ -1030,15 +1030,8 @@ class Theme {
         const buttons=[...sources.querySelectorAll('button')];buttons.forEach(item=>item.disabled=true);
         status.textContent='Opening '+source.provider+'…';
         try {
-          const position=await this.api.request<number>('JellyCloud/CatalogIndex/Position/'+source.id,{},signal);
-          const channels=await this.api.request<{Items:{Id:string;Name:string}[]}>('Channels',{userId:this.account.user},signal);
-          const channel=channels.Items.find(item=>item.Name==='JellyCloud');if(!channel)throw Error('JellyCloud channel is unavailable for your account.');
-          const root=await this.api.request<{Items:{Id:string;Name:string}[]}>('Channels/'+channel.Id+'/Items',{userId:this.account.user},signal);
-          const folder=root.Items.find(item=>item.Name==='Indexed catalog');if(!folder)throw Error('Indexed catalog is unavailable. Reopen the catalog and try again.');
-          const page=await this.api.request<{Items:{Id:string;IsFolder:boolean;ProviderIds?:Record<string,string>}[]}>('Channels/'+channel.Id+'/Items',{userId:this.account.user,folderId:folder.Id,startIndex:position,limit:1,fields:'ProviderIds'},signal);
-          const item=page.Items.find(item=>item.ProviderIds?.JellyCloudIndex===source.id);
-          if(!item)throw Error('The catalog changed while opening this title. Reopen the catalog and try again.');
-          location.hash=(item.IsFolder?'#/list?parentId=':'#/details?id=')+item.Id;
+          const item=await this.api.request<{id:string;isFolder:boolean}>('JellyCloud/CatalogIndex/Open/'+source.id,{},signal,0,{});
+          location.hash=(item.isFolder?'#/list?parentId=':'#/details?id=')+item.id;
         }catch(error){if(!signal.aborted)status.textContent=error instanceof Error?error.message:'Source unavailable. Try another source.'}
         finally{buttons.forEach(item=>item.disabled=false)}
       }));
