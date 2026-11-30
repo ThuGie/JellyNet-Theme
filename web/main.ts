@@ -359,7 +359,7 @@ class Theme {
       const metadata=[item.ProductionYear,...(item.Genres??[])].filter(Boolean).join(' · ');
       if(metadata)info.append(el('p','jn-channel-meta',metadata));
       if(item.Overview)info.append(el('p','',item.Overview));header.append(info);
-      const attach=()=>{if(signal.aborted)return;const list=[...document.querySelectorAll<HTMLElement>('.page.libraryPage .itemsContainer')].find(node=>node.getClientRects().length>0);if(list?.parentElement && header.parentElement!==list.parentElement)list.parentElement.prepend(header)};
+      const attach=()=>{if(signal.aborted)return;const list=[...document.querySelectorAll<HTMLElement>('.page.libraryPage .itemsContainer')].find(node=>node.getClientRects().length>0);if(list?.parentElement && header.parentElement!==list.parentElement){list.parentElement.prepend(header);const minimum=this.root.getBoundingClientRect().bottom+16;const top=header.getBoundingClientRect().top;if(top<minimum)header.style.marginTop=(parseFloat(getComputedStyle(header).marginTop)+minimum-top)+'px'}};
       attach();const observer=new MutationObserver(attach);observer.observe(document.body,{childList:true,subtree:true});
       signal.addEventListener('abort',()=>{observer.disconnect();header.remove()},{once:true});
     }).catch(()=>{});
