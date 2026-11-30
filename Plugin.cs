@@ -27,6 +27,7 @@ public sealed class MenuLink
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public bool AdminOnly { get; set; }
+    public Guid? PluginId { get; set; }
 }
 
 public sealed class Plugin : BasePlugin<Configuration>, IHasWebPages
@@ -153,7 +154,7 @@ internal static class Assets
 
 [ApiController]
 [Route("JellyNet")]
-public sealed class JellyNetController : ControllerBase
+public sealed class JellyNetController(IPluginManager pluginManager) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet("assets/{version}/{name}")]
@@ -186,10 +187,13 @@ public sealed class JellyNetController : ControllerBase
         }
 
         var isAdmin = User.IsInRole("Administrator");
+        var activePlugins = pluginManager.Plugins.Select(plugin => plugin.GetPluginInfo())
+            .Where(plugin => plugin.Status == PluginStatus.Active).Select(plugin => plugin.Id).ToHashSet();
         return Ok(new
         {
             IsAdmin = isAdmin,
-            Links = config.Links.Where(link => !link.AdminOnly || isAdmin).ToArray(),
+            Links = config.Links.Where(link => (!link.AdminOnly || isAdmin)
+                && (!link.PluginId.HasValue || activePlugins.Contains(link.PluginId.Value))).ToArray(),
             config.PinnedTags,
             config.PinnedCollections
         });

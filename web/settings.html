@@ -29,7 +29,7 @@
         <div class="inputContainer">
           <label for="jellyNetLinks">Plugin links</label>
           <textarea is="emby-textarea" id="jellyNetLinks" name="links" rows="4"></textarea>
-          <div class="fieldDescription">One per line. Use Name | URL or Name | URL | admin for an administrator-only entry.</div>
+          <div class="fieldDescription">One per line: Name | URL. Optional markers: admin and plugin:PLUGIN-GUID. A plugin-bound link is hidden when that plugin is inactive or uninstalled.</div>
         </div>
         </fieldset>
         <fieldset>
@@ -121,7 +121,7 @@
           updateAudience();
           field('tags').value = (config.PinnedTags || []).join('\n');
           field('collections').value = (config.PinnedCollections || []).join('\n');
-          field('links').value = (config.Links || []).map(link => [link.Name, link.Url, ...(link.AdminOnly ? ['admin'] : [])].join(' | ')).join('\n');
+          field('links').value = (config.Links || []).map(link => [link.Name, link.Url, ...(link.AdminOnly ? ['admin'] : []), ...(link.PluginId ? ['plugin:' + link.PluginId] : [])].join(' | ')).join('\n');
           submit.disabled = false;
           status.textContent = '';
         } catch {
@@ -146,8 +146,8 @@
           return;
         }
         const links = lines('links').map(line => line.split('|').map(value => value.trim()));
-        if (links.some(([name, url, role, extra]) => !name || !/^(?:https?:\/\/|#\/|\/(?!\/))/i.test(url || '') || (role && role !== 'admin') || extra !== undefined)) {
-          status.textContent = 'Check the name, URL and optional admin marker for each link.';
+        if (links.some(([name, url, ...markers]) => !name || !/^(?:https?:\/\/|#\/|\/(?!\/))/i.test(url || '') || markers.length > 2 || new Set(markers).size !== markers.length || markers.filter(value => value.startsWith('plugin:')).length > 1 || markers.some(value => value !== 'admin' && !(value.startsWith('plugin:') && guid.test(value.slice(7)))))) {
+          status.textContent = 'Check each name, URL, optional admin marker, and plugin:GUID dependency.';
           return;
         }
         submit.disabled = true;
@@ -156,7 +156,7 @@
             ...config,
             Enabled: field('enabled').checked,
             PilotUsers: [...new Map(pilot.map(id => [normalized(id), id])).values()], PinnedTags: lines('tags'), PinnedCollections: collections,
-            Links: links.map(([Name, Url, role]) => ({ Name, Url, AdminOnly: role === 'admin' }))
+            Links: links.map(([Name, Url, ...markers]) => ({ Name, Url, AdminOnly: markers.includes('admin'), PluginId: markers.find(value => value.startsWith('plugin:'))?.slice(7) || null }))
           });
           status.textContent = 'Saved. Reload Jellyfin Web to apply the changes.';
         } catch {

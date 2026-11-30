@@ -19,6 +19,24 @@ The drawer opens JellyTube through its existing web integration when available. 
 
 To undo a rollout, disable JellyNet and reload Jellyfin Web. Keep File Transformation active for the other plugins that use it. Individual viewers can choose **Use standard Jellyfin home** from their Customize Home screen.
 
+## Plugin menu discovery
+
+The menu checks available plugin integrations each time it opens. It also discovers plugin links/buttons in Jellyfin's header and sidebar. Built-in navigation and admin-only destinations are filtered, and duplicate entries are merged. Backend-only plugins need to expose a web destination before they can appear.
+
+Other web plugins can register a menu entry without changes to JellyNet:
+
+```js
+const unregister = window.JellyNetMenu.register({
+  id: 'my-plugin', name: 'My Plugin', url: '#/my-plugin',
+  available: () => Boolean(window.MyPlugin), adminOnly: false
+});
+// Call unregister() when removing the integration.
+```
+
+Use `open: () => MyPlugin.open()` instead of `url` for an interactive integration. Plugins loading before JellyNet can place the same entry in `(window.JellyNetMenuEntries ??= [])`. Availability is reevaluated when opening the menu; a failing availability check hides that entry.
+
+Administrator-managed links remain supported. Bind one to an installed plugin using `Name | URL | plugin:PLUGIN-GUID`, optionally adding `| admin`. Bound links disappear when that plugin is inactive or uninstalled. Unbound external links and Jellyfin `menuLinks` remain deliberate static links; JellyNet does not guess whether arbitrary external services are installed.
+
 ## Make it yours
 
 Open **Customize Home** in the hamburger. Choose Ruby Matinee (red), Midnight Premiere (navy), Carbon Cut (charcoal), Velvet Afterhours (plum), or Forest Encore (green). Selecting a palette previews it immediately. **Save my home** saves the palette with your shelves to your Jellyfin user preferences; it follows you to another compatible client. Leaving without saving discards the preview.

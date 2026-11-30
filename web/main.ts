@@ -1,3 +1,4 @@
+import { pluginEntries } from './plugins';
 import { details, HttpError, Library, play, session, type Item, type Kind, type Layout, type Settings, type Shelf } from './api';
 import { applyTheme, clearTheme, rememberTheme } from './themes';
 
@@ -418,13 +419,23 @@ class Theme {
         link('Users', '#/dashboard/users'), link('Libraries', '#/dashboard/libraries'),
         link('Plugins', '#/dashboard/plugins'), link('JellyNet settings', '#/configurationpage?name=JellyNet'));
     }
-    const addPlugin = (name: string, open: () => unknown) => plugins.append(button(name, () => {
+    const seen = new Set<string>();
+    const identify = (name: string) => {
+      const key = name.toLowerCase().replace(/^(?:open|launch)\s+/, '').replace(/[^a-z0-9]/g, '');
+      return ({ jellytube: 'youtube', jellyspot: 'spotify', jellymanga: 'jellytomemanga', jellytome: 'jellytomemanga' } as Record<string, string>)[key] ?? key;
+    };
+    const addPlugin = (name: string, open: () => unknown) => {
+      if (seen.has(identify(name))) return;
+      seen.add(identify(name));
+      plugins.append(button(name, () => {
       dialog.close();
       trigger.focus();
       void Promise.resolve().then(open).catch(() => {
         if (this.root.isConnected) this.content.prepend(el('p', 'jn-status', name + ' could not be opened.'));
       });
-    }));
+      }));
+    };
+    if (window.jellySeerrPlugin?.selectjellySeerrTab) seen.add(identify('Requests'));
     if (window.jellySeerrPlugin?.selectjellySeerrTab) browse.append(button('Requests', () => {
       dialog.close();
       void this.openRequests();
@@ -436,11 +447,20 @@ class Theme {
       location.hash = route('spotify', { tab: 'browse' });
     });
     if (window.JellyManga) addPlugin('JellyTome (Manga)', () => window.JellyManga?.open());
-    const seen = new Set<string>();
+    for (const entry of pluginEntries(Boolean(this.settings?.IsAdmin))) {
+      if (seen.has(identify(entry.name))) continue;
+      const url = entry.url ? safeLink(entry.url) : undefined;
+      if (entry.url && !url) continue;
+      if (url) {
+        if (seen.has(url)) continue;
+        seen.add(identify(entry.name)); seen.add(url);
+        plugins.append(link(entry.name, url));
+      } else if (entry.open) addPlugin(entry.name, entry.open);
+    }
     for (const entry of [...(this.settings?.Links ?? []), ...this.configLinks]) {
       const url = safeLink(entry.Url);
-      if (!url || (entry.AdminOnly && !this.settings?.IsAdmin) || seen.has(url)) continue;
-      seen.add(url);
+      if (!url || (entry.AdminOnly && !this.settings?.IsAdmin) || seen.has(url) || seen.has(identify(entry.Name))) continue;
+      seen.add(url); seen.add(identify(entry.Name));
       plugins.append(link(entry.Name, url));
     }
     if (plugins.children.length === 1) plugins.hidden = true;
