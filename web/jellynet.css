@@ -614,3 +614,6 @@ body.jn-player-theme .videoPlayerContainer { position: fixed !important; inset: 
 body.jn-player-theme .videoOsdPage { z-index: 1001 !important; }
 body.jn-player-theme #reactRoot { background: transparent !important; }
 body.jn-player-theme .mainAnimatedPage:not(.videoOsdPage) { background: transparent !important; }
+
+/* The enhanced route owns its loading states after leaving a native channel. */
+body.jn-enhanced > .docspinner { display: none !important; }
