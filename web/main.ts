@@ -875,7 +875,8 @@ class Theme {
     const cloudSection = el('section','jn-request-results');
     cloudSection.append(el('h2','','Available from JellyCloud'));
     const cloudGrid = el('div','jn-grid jn-browse-grid');
-    cloudSection.append(cloudGrid,link('Browse matching titles',route('cloud',{query:params.get('query') ?? ''}))); cloudSection.hidden=true;
+    const cloudStatus=el('p','jn-status');cloudStatus.setAttribute('role','status');
+    cloudSection.append(cloudStatus,cloudGrid,link('Browse matching titles',route('cloud',{query:params.get('query') ?? ''}))); cloudSection.hidden=true;
     this.content.append(grid, pager, requestSection, cloudSection);
 
     const save = (page: number) => {
@@ -905,6 +906,7 @@ class Theme {
       cloudSection.hidden = !search || query.length < 2;
       const catalogLink=cloudSection.querySelector<HTMLAnchorElement>('a.jn-button');if(catalogLink)catalogLink.href=route('cloud',{query});
       if (search && query.length >= 2) {
+        cloudStatus.textContent='Checking enabled providers…';
         cloudGrid.replaceChildren(el('p','jn-status','Searching indexed providers…'));
         const showCloud=(data:{items:{id:string;name:string;poster?:string;provider:string;year?:number;type?:string;sources?:{id:string;provider:string;package:string}[]}[]})=>{
           if(current.signal.aborted || signal.aborted)return;
@@ -914,8 +916,8 @@ class Theme {
         void (async()=>{
           try {showCloud(await this.api.request('JellyCloud/CatalogIndex',{query,limit:100},current.signal,0,undefined,true));}catch{}
           if(current.signal.aborted)return;
-          try {showCloud(await this.api.request('JellyCloud/CatalogIndex/Search',{query},current.signal,0,undefined,true));}
-          catch{if(!current.signal.aborted && !cloudGrid.children.length)cloudGrid.append(el('p','jn-status','Provider search unavailable. Try again.'));}
+          try {showCloud(await this.api.request('JellyCloud/CatalogIndex/Search',{query},current.signal,0,undefined,true));if(!current.signal.aborted)cloudStatus.textContent='Provider search finished. Availability depends on the source.';}
+          catch{if(!current.signal.aborted)cloudStatus.textContent='Live search unavailable. Showing indexed matches.';}
         })();
       }
       if (search && query.length >= 2 && window.jellySeerrPlugin && window.jellySeerrModal) {
@@ -1004,7 +1006,7 @@ class Theme {
       this.content.prepend(el('h1','',title.name));
       status.textContent=[title.type,title.year,'Choose a source to browse episodes or open the movie.'].filter(Boolean).join(' · ');
       const sources=el('div','jn-actions');this.content.append(sources);
-      for(const source of title.sources) sources.append(button(source.provider+' · '+source.package,async()=>{
+      for(const source of title.sources) sources.append(button(source.provider===source.package ? source.provider : source.provider+' · '+source.package,async()=>{
         const buttons=[...sources.querySelectorAll('button')];buttons.forEach(item=>item.disabled=true);
         status.textContent='Opening '+source.provider+'…';
         try {
