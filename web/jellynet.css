@@ -311,8 +311,8 @@ body.jn-native-details #reactRoot :focus-visible { outline-color: var(--jn-detai
 /* Native item pages retain Jellyfin playback and plugin controls. */
 .jn-root.jn-detail-chrome { inset: 0 0 auto; z-index: 1000; background: transparent; }
 body.jn-match-details header.MuiAppBar-root,
-body.jn-match-details .skinHeader,
-body.jn-player-theme header.MuiAppBar-root { display: none; }
+body.jn-match-details .skinHeader { display: none; }
+
 body.jn-match-details #itemBackdrop {
   height: clamp(13rem, 24vw, 21rem);
   background-image: linear-gradient(0deg, var(--jn-color-bg, #260d15), rgb(var(--jn-color-scrim, 38 13 21) / 20%) 85%),
@@ -383,13 +383,9 @@ body.jn-native-palette :focus-visible { outline-color: var(--jn-native-accent); 
 body.jn-native-chrome header.MuiAppBar-root,
 body.jn-native-chrome .skinHeader { display: none; }
 
-body.jn-player-theme .osdHeader {
-  visibility: visible;
-  pointer-events: none;
-  background: transparent !important;
-  box-shadow: none;
-  backdrop-filter: none;
-}
+
+/* Keep the custom playback header limited to Back and title. */
+body.jn-player-theme .osdHeader { visibility: visible; pointer-events: none; background: transparent !important; box-shadow: none; backdrop-filter: none; }
 body.jn-player-theme .osdHeader:not(.jn-player-header) { display: none !important; }
 body.jn-player-theme .osdHeader * { visibility: hidden !important; pointer-events: none !important; }
 body.jn-player-theme .osdHeader button:not(.jn-player-back) { display: none !important; }
@@ -612,7 +608,9 @@ body.jn-enabled .jellySeerr-calendar-day.is-adjacent { background: var(--jn-colo
 /* Keep the native video surface above the React page shell during playback. */
 body.jn-player-theme .videoPlayerContainer { position: fixed !important; inset: 0 !important; z-index: 1000 !important; }
 body.jn-player-theme .videoOsdPage { z-index: 1001 !important; }
-body.jn-player-theme #reactRoot { background: transparent !important; }
+body.jn-player-theme #reactRoot { position: relative; z-index: 1001 !important; background: transparent !important; }
+body.jn-player-theme #reactRoot .skinBody,
+body.jn-player-theme #reactRoot .backgroundContainer { background: transparent !important; }
 body.jn-player-theme .mainAnimatedPage:not(.videoOsdPage) { background: transparent !important; }
 
 /* The enhanced route owns its loading states after leaving a native channel. */
