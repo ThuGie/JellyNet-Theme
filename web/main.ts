@@ -220,7 +220,7 @@ class Theme {
       link('Movies', route('movies')),
       link('Series', route('series')),
       link('Categories', route('categories')),
-      link('Search', route('search'))
+      link('Search', route('search')), link('Cloud catalog', route('cloud'))
     );
     for (const item of nav.querySelectorAll('a')) {
       if (item.hash === this.hash) item.setAttribute('aria-current', 'page');
@@ -271,7 +271,7 @@ class Theme {
       this.mountPluginPage('calendar', this.controller.signal);
       return;
     }
-    if ((!view && params.has('tab')) || (view && !['browse', 'categories', 'search', 'customize', 'stock', 'movies', 'series'].includes(view))) {
+    if ((!view && params.has('tab')) || (view && !['browse', 'categories', 'search', 'cloud', 'customize', 'stock', 'movies', 'series'].includes(view))) {
       this.mountNativeChrome();
       clearBoot(true);
       return;
@@ -317,7 +317,8 @@ class Theme {
       }
     };
     restore();
-    if (view === 'browse' || view === 'search') this.browse(params, signal, restore);
+    if (view === 'cloud') this.cloudCatalog(signal);
+    else if (view === 'browse' || view === 'search') this.browse(params, signal, restore);
     else if (view === 'movies' || view === 'series') {
       const media = view === 'movies' ? 'Movie' : 'Series';
       const title = view === 'movies' ? 'Movies' : 'Series';
@@ -399,7 +400,7 @@ class Theme {
     const browse = grouping('Browse');
     browse.append(link('Home', route()), link('Movies', route('movies')),
       link('Series', route('series')),
-      link('Categories', route('categories')), link('Search', route('search')));
+      link('Categories', route('categories')), link('Search', route('search')), link('Cloud catalog', route('cloud')));
     const plugins = grouping('Plugins');
     const settings = grouping('Settings');
     settings.append(link('Customize Home', route('customize')), link('Open standard Jellyfin home', route('stock')), link('Jellyfin settings', '#/mypreferencesmenu'));
@@ -871,7 +872,11 @@ class Theme {
       }
     }
     if (!['resume', 'next', 'recommend'].includes(shelf.kind)) this.content.append(filterPanel);
-    this.content.append(grid, pager, requestSection);
+    const cloudSection = el('section','jn-request-results');
+    cloudSection.append(el('h2','','Available from JellyCloud'));
+    const cloudGrid = el('div','jn-grid jn-browse-grid');
+    cloudSection.append(cloudGrid);cloudSection.hidden=true;
+    this.content.append(grid, pager, requestSection, cloudSection);
 
     const save = (page: number) => {
       for (const key of ['library', 'media', 'year', 'watched', 'sort'] as const) {
@@ -897,6 +902,17 @@ class Theme {
       requestSection.hidden = true;
       count.textContent = '';
       const query = field.value.trim();
+      cloudSection.hidden = !search || query.length < 2;
+      if (search && query.length >= 2) {
+        cloudGrid.replaceChildren(el('p','jn-status','Searching indexed providers…'));
+        void this.api.request<{items:{id:string;name:string;poster?:string;provider:string;year?:number}[]}>(
+          'JellyCloud/CatalogIndex',{query,limit:36},current.signal,0,undefined,true
+        ).then(data=>{
+          if(current.signal.aborted || signal.aborted)return;
+          cloudGrid.replaceChildren(...data.items.map(item=>this.cloudCard(item)));
+          if(!data.items.length)cloudGrid.append(el('p','jn-status','No indexed titles matched.'));
+        }).catch(()=>{if(!current.signal.aborted)cloudGrid.replaceChildren(el('p','jn-status','JellyCloud catalog is unavailable.'));});
+      }
       if (search && query.length >= 2 && window.jellySeerrPlugin && window.jellySeerrModal) {
         requestSection.hidden = false;
         requestGrid.replaceChildren(el('p', 'jn-status', 'Searching JellySeerr...'));
@@ -965,6 +981,46 @@ class Theme {
     void load(false);
   }
 
+  private cloudCard(item: {id:string;name:string;poster?:string;provider:string;year?:number}) {
+    const card=link('', '#/configurationpage?name=JellyCloudOpen&catalogId='+encodeURIComponent(item.id));
+    card.className='jn-card';
+    const artwork=el('div','jn-artwork');
+    if(item.poster && /^https:\/\//.test(item.poster))artwork.append(image(item.poster));
+    card.append(artwork,el('h3','',item.name),el('p','', [item.provider,item.year].filter(Boolean).join(' · ')));
+    return card;
+  }
+
+  private cloudCatalog(signal:AbortSignal) {
+    this.content.append(el('h1','','Cloud catalog'));
+    const controls=el('div','jn-filters');
+    const query=el('input');query.type='search';query.placeholder='Search indexed movies and series';query.setAttribute('aria-label','Search indexed movies and series');
+    const provider=el('select');provider.setAttribute('aria-label','Provider');provider.append(new Option('All providers',''));
+    controls.append(query,provider);this.content.append(controls);
+    const status=el('p','jn-status');status.setAttribute('role','status');
+    const grid=el('div','jn-grid jn-browse-grid');const pager=el('div','jn-actions');
+    this.content.append(status,grid,pager);
+    let page=0,active:AbortController|undefined,timer:number|undefined;
+    const load=async()=>{
+      active?.abort();active=new AbortController();const current=active;
+      status.textContent='Loading indexed catalog…';
+      try {
+        const data=await this.api.request<{total:number;items:{id:string;name:string;poster?:string;provider:string;year?:number}[];providers:{name:string;state:string}[]}>(
+          'JellyCloud/CatalogIndex',{query:query.value,provider:provider.value,skip:page*36,limit:36},current.signal,0,undefined,true);
+        if(signal.aborted || current.signal.aborted)return;
+        const selected=provider.value;
+        provider.replaceChildren(new Option('All providers',''),...data.providers.map(item=>new Option(item.name,item.name)));provider.value=selected;
+        grid.replaceChildren(...data.items.map(item=>this.cloudCard(item)));
+        status.textContent=data.total+' indexed titles';
+        pager.replaceChildren();
+        if(page)pager.append(button('Previous',()=>{page--;void load()}));
+        if((page+1)*36<data.total)pager.append(button('Next',()=>{page++;void load()}));
+      }catch{if(!signal.aborted && !current.signal.aborted)status.textContent='Catalog unavailable. Check JellyCloud is installed and indexing is enabled.'}
+    };
+    query.oninput=()=>{clearTimeout(timer);timer=window.setTimeout(()=>{page=0;void load()},250)};
+    provider.onchange=()=>{page=0;void load()};
+    signal.addEventListener('abort',()=>{active?.abort();clearTimeout(timer)},{once:true});
+    void load();
+  }
   private requestCard(item: Item) {
     const provider = Object.fromEntries(Object.entries(item.ProviderIds ?? {}).map(([key, value]) => [key.toLowerCase(), value]));
     const id = Number(provider.tmdb);
