@@ -256,6 +256,7 @@ class Theme {
           this.mountNativeChrome();
         }
         if (path === '#/details') this.styleDetail(new URLSearchParams(query));
+        if (path === '#/list') this.styleChannelList(new URLSearchParams(query));
         if (playbackRoute.test(path)) this.stylePlayer(this.controller.signal);
       }
       releaseBoot();
@@ -345,6 +346,23 @@ class Theme {
     this.root.classList.add('jn-detail-chrome');
     this.root.replaceChildren(this.navigationBar());
     document.body.append(this.root);
+  }
+
+  private styleChannelList(params:URLSearchParams) {
+    const id=params.get('parentId'),signal=this.controller.signal;
+    if(!id || !/^[a-f0-9-]{32,36}$/i.test(id))return;
+    void this.api.item(id,signal).then(item=>{
+      if(signal.aborted || !item.ProviderIds?.JellyCloudIndex)return;
+      const header=el('section','jn-channel-header');header.setAttribute('aria-label','Series information');
+      const poster=this.api.image(item,false,320);if(poster){const art=image(poster);art.alt='';header.append(art)}
+      const info=el('div');info.append(el('h1','',item.Name));
+      const metadata=[item.ProductionYear,...(item.Genres??[])].filter(Boolean).join(' · ');
+      if(metadata)info.append(el('p','jn-channel-meta',metadata));
+      if(item.Overview)info.append(el('p','',item.Overview));header.append(info);
+      const attach=()=>{if(signal.aborted)return;const list=[...document.querySelectorAll<HTMLElement>('.page.libraryPage .itemsContainer')].find(node=>node.getClientRects().length>0);if(list?.parentElement && header.parentElement!==list.parentElement)list.parentElement.prepend(header)};
+      attach();const observer=new MutationObserver(attach);observer.observe(document.body,{childList:true,subtree:true});
+      signal.addEventListener('abort',()=>{observer.disconnect();header.remove()},{once:true});
+    }).catch(()=>{});
   }
 
   private styleDetail(params: URLSearchParams) {

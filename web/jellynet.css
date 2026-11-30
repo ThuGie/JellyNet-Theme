@@ -617,3 +617,10 @@ body.jn-player-theme .mainAnimatedPage:not(.videoOsdPage) { background: transpar
 
 /* The enhanced route owns its loading states after leaving a native channel. */
 body.jn-enhanced > .docspinner { display: none !important; }
+
+.jn-channel-header { display: flex; gap: 1.25rem; align-items: flex-start; margin: 1.5rem 0; color: var(--jn-color-copy, #fff5e6); }
+.jn-channel-header > img { width: 8rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; flex-shrink: 0; }
+.jn-channel-header h1 { margin: 0 0 .5rem; font-size: 2rem; line-height: 1.15; }
+.jn-channel-header p { max-width: 70ch; margin: .75rem 0; line-height: 1.55; }
+.jn-channel-header .jn-channel-meta { color: var(--jn-color-muted, #f3c8cb); }
+@media (max-width: 600px) { .jn-channel-header { gap: .85rem; } .jn-channel-header > img { width: 4.75rem; } .jn-channel-header h1 { font-size: 1.5rem; } }
