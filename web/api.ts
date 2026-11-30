@@ -208,6 +208,13 @@ export class Library {
   }
 
   async shelf(shelf: Shelf, signal: AbortSignal, start = 0, limit = 16, search = '', paged = false): Promise<Page> {
+    if (search && !shelf.library && shelf.kind !== 'collection') {
+      const libraries=(await this.views()).Items.filter(item => ['movies','tvshows'].includes(item.CollectionType ?? '') || (item.Type==='CollectionFolder' && !item.CollectionType));
+      const pages=await Promise.all(libraries.map(library=>this.queryShelf({...shelf,library:library.Id},signal,0,start+limit,search,paged)));
+      const items=[...new Map(pages.flatMap(page=>page.Items).filter(item=>item.SourceType!=='Channel').map(item=>[item.Id,item])).values()];
+      items.sort((a,b)=>a.Name.localeCompare(b.Name));
+      return {Items:items.slice(start,start+limit),TotalRecordCount:pages.reduce((sum,page)=>sum+(page.TotalRecordCount??page.Items.length),0)};
+    }
     if (shelf.media === 'Movie' && !shelf.library && shelf.kind !== 'collection') {
       const libraries = await this.movieLibraries();
       if (!libraries.length) return { Items: [], TotalRecordCount: 0 };
